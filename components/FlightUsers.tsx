@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { CheckIcon, ClockIcon, CloseIcon, GaugeIcon, HourglassIcon, SearchIcon, UsersIcon } from "@/components/FlightIcons";
+import { ProfileMark } from "@/components/ProfileMark";
 import { notifyRegistrationsChanged } from "@/lib/registration-notice";
 
 type FlightAccount = {
@@ -96,12 +98,34 @@ export function FlightUsers() {
 
   return (
     <section className="fl-panel">
-      <h2>Accounts</h2>
-      <p className="fl-meta">
-        {users === null
-          ? "Loading accounts…"
-          : `${users.length} accounts · ${waiting} waiting · ${searches} searches · ${capped} at their quota`}
-      </p>
+      <h2 className="fl-inline">
+        <UsersIcon />
+        Accounts
+      </h2>
+      <div className="fl-summary">
+        {users === null ? (
+          <span className="fl-chip-stat">Loading accounts…</span>
+        ) : (
+          <>
+            <span className="fl-chip-stat">
+              <UsersIcon size={13} />
+              {users.length} {users.length === 1 ? "account" : "accounts"}
+            </span>
+            <span className="fl-chip-stat">
+              <HourglassIcon size={13} />
+              {waiting} waiting
+            </span>
+            <span className="fl-chip-stat">
+              <SearchIcon size={13} />
+              {searches} {searches === 1 ? "search" : "searches"}
+            </span>
+            <span className="fl-chip-stat">
+              <GaugeIcon size={13} />
+              {capped} at their quota
+            </span>
+          </>
+        )}
+      </div>
       {error && <p className="fl-error">{error}</p>}
       {users && users.length === 0 && (
         <p className="fl-meta" data-testid="users-empty">
@@ -109,59 +133,81 @@ export function FlightUsers() {
         </p>
       )}
       <ul className="fl-accounts">
-        {users?.map((user) => (
-          <li key={user.username} className="fl-rowline" data-testid={`user-${user.username}`}>
-            <div>
-              <div className="fl-name">{user.username}</div>
-              <div className="fl-faint">
-                {when(user.createdAt)}
-                {" · "}
-                {user.searches} {user.searches === 1 ? "search" : "searches"}
-                {user.quota === null ? " · unlimited" : ` · ${Math.max(0, user.quota - user.searches)} left of ${user.quota}`}
+        {users?.map((user) => {
+          const left = user.quota === null ? "Unlimited" : `${Math.max(0, user.quota - user.searches)} left of ${user.quota}`;
+          return (
+            <li key={user.username} className="fl-account" data-testid={`user-${user.username}`}>
+              <div className="fl-account-who">
+                <ProfileMark name={user.username} size={36} waiting={!user.approved} />
+                <div className="min-w-0">
+                  <div className="fl-name">{user.username}</div>
+                  <div className="fl-faint fl-inline">
+                    <ClockIcon size={13} />
+                    {when(user.createdAt)}
+                  </div>
+                </div>
               </div>
-            </div>
-            <form
-              className="flex items-center gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void saveQuota(user.username);
-              }}
-            >
-              <label className="fl-quota">
-                Quota
-                <input
-                  inputMode="numeric"
-                  aria-label={`Quota for ${user.username}`}
-                  value={quotas[user.username] ?? ""}
-                  placeholder="Unlimited"
-                  onChange={(event) => setQuotas((current) => ({ ...current, [user.username]: event.target.value }))}
-                  className="fl-field"
-                />
-              </label>
-              <button type="submit" disabled={busy === user.username} className="fl-ghost">
-                Save
-              </button>
-            </form>
-            {user.approved ? (
-              <span className="fl-good">Approved</span>
-            ) : (
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  data-testid={`approve-${user.username}`}
-                  disabled={busy === user.username}
-                  onClick={() => decide(user.username, "approve")}
-                  className="fl-solid"
-                >
-                  Approve
-                </button>
-                <button type="button" disabled={busy === user.username} onClick={() => decide(user.username, "decline")} className="fl-ghost">
-                  Decline
-                </button>
+              <div className="fl-account-use">
+                <span className="fl-inline">
+                  <SearchIcon size={13} />
+                  {user.searches} {user.searches === 1 ? "search" : "searches"}
+                </span>
+                <span className="fl-faint">{left}</span>
               </div>
-            )}
-          </li>
-        ))}
+              <form
+                className="fl-account-quota"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveQuota(user.username);
+                }}
+              >
+                <label className="fl-quota">
+                  <span className="fl-inline">
+                    <GaugeIcon size={13} />
+                    Quota
+                  </span>
+                  <input
+                    inputMode="numeric"
+                    aria-label={`Quota for ${user.username}`}
+                    value={quotas[user.username] ?? ""}
+                    placeholder="Unlimited"
+                    onChange={(event) => setQuotas((current) => ({ ...current, [user.username]: event.target.value }))}
+                    className="fl-field fl-field-quota"
+                  />
+                </label>
+                <button type="submit" disabled={busy === user.username} className="fl-ghost">
+                  <CheckIcon size={13} />
+                  Save
+                </button>
+              </form>
+              <div className="fl-account-actions">
+                {user.approved ? (
+                  <span className="fl-status-pill">
+                    <CheckIcon size={13} />
+                    Approved
+                  </span>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-testid={`approve-${user.username}`}
+                      disabled={busy === user.username}
+                      onClick={() => decide(user.username, "approve")}
+                      className="fl-solid"
+                    >
+                      <CheckIcon size={13} />
+                      Approve
+                    </button>
+                    <button type="button" disabled={busy === user.username} onClick={() => decide(user.username, "decline")} className="fl-ghost">
+                      <CloseIcon size={13} />
+                      Decline
+                    </button>
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

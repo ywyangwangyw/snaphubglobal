@@ -26,7 +26,6 @@ const EN = {
   reading: "Reading saved fares",
   readingLibrary: "Reading the library",
   inBand: (party: string, count: number) => `${party} · ${count} in ±$100`,
-  singaporeLine: (searches: number, when: string) => `Singapore · ${searches} searches · last seen ${when}`,
   seenLine: (when: string) => `Last seen ${when}`,
   closestMatches: "CLOSEST MATCHES",
   live: "LIVE AMEX",
@@ -50,8 +49,6 @@ const EN = {
   searching: "Searching…",
   searchFailed: "Fare search failed.",
   quotaUsed: "You have used every search in your quota. Ask an admin to raise it.",
-  help: "Search checks saved fares in Singapore first. A fare within $100 of the target finishes the search. If none matches, a live Amex search starts on the Mac mini and takes up to about 2 minutes.",
-  helpUser: "Search checks saved fares first. A fare within $100 of the target finishes the search. If none matches, a live search starts and takes up to about 2 minutes.",
   askAdmin: "Ask an admin if you need to see more than 3 matched results.",
   holdOpen: "These review links are still inside the booking window and open the selected itinerary.",
   holdExpired: "These itinerary holds have expired. Review starts a new search for the same route, date, cabin, and travelers.",
@@ -91,7 +88,6 @@ const ZH = {
   reading: "正在读取已保存票价",
   readingLibrary: "正在读取票价库",
   inBand: (party: string, count: number) => `${party} · ${count} 条在 ±$100 内`,
-  singaporeLine: (searches: number, when: string) => `新加坡 · ${searches} 次搜索 · 最近看到 ${when}`,
   seenLine: (when: string) => `最近看到 ${when}`,
   closestMatches: "最接近的票价",
   live: "实时 AMEX",
@@ -115,8 +111,6 @@ const ZH = {
   searching: "搜索中…",
   searchFailed: "票价搜索失败。",
   quotaUsed: "搜索次数已用完。请联系管理员提高额度。",
-  help: "搜索会先查看新加坡里已保存的票价。目标上下 100 美元以内有票就结束。如果没有，Mac mini 会开始一次实时 Amex 搜索，大约需要 2 分钟。",
-  helpUser: "搜索会先查看已保存的票价。目标上下 100 美元以内有票就结束。如果没有，会开始一次实时搜索，大约需要 2 分钟。",
   askAdmin: "如果需要查看超过 3 条匹配结果，请联系管理员。",
   holdOpen: "这些查看链接仍在预订窗口内，会打开当时选中的行程。",
   holdExpired: "这些行程锁定已过期。查看会按相同航线、日期、舱位和旅客重新搜索。",
@@ -182,6 +176,18 @@ export function cabinLabel(cabin: string, lang: FlightsLang): string {
   return cabin;
 }
 
+export type CabinKind = "first" | "suite" | "business" | "premium" | "economy";
+
+/** Group a stored cabin name so the fare row can pick an icon. */
+export function cabinKind(cabin: string): CabinKind {
+  const upper = cabin.toUpperCase();
+  if (upper.includes("PREMIUM") || upper.includes("COMFORT")) return "premium";
+  if (upper.includes("ECONOMY") || upper.includes("MAIN CABIN") || upper.includes("BASIC")) return "economy";
+  if (upper.includes("DELTA ONE") || upper.includes("POLARIS")) return "suite";
+  if (upper.includes("FIRST")) return "first";
+  return "business";
+}
+
 export function partyLine(adults: number, children: number, lang: FlightsLang): string {
   if (lang === "zh") {
     const adult = `${adults} 位成人`;
@@ -223,29 +229,19 @@ export function fareNote(
   const price = money(data.target);
   const party = partyLine(data.adults, data.children, lang);
   if (lang === "zh") {
-    if (finished && !data.matched) return `实时搜索已结束。仍然没有落在 ${price} 上下 100 美元内的已保存票价。`;
+    if (finished && !data.matched) return `仍然没有落在 ${price} 上下 100 美元内的票价。`;
     let note = data.matched
-      ? `在 ${price} 上下 100 美元内找到 ${data.inBand} 条已保存票价。`
-      : `没有落在 ${price} 上下 100 美元内的已保存票价。`;
-    if (finished && data.matched) note = `实时搜索已结束。${note}`;
+      ? `在 ${price} 上下 100 美元内找到 ${data.inBand} 条票价。`
+      : `没有落在 ${price} 上下 100 美元内的票价。`;
     if (data.relaxed) note += `没有保存${party}的票价，所以下面是其他人数的结果。`;
-    if (!data.matched && data.liveState === "started") note += "正在开始实时 Amex 搜索，大约需要 2 分钟。";
-    else if (!data.matched && data.liveState === "unconfigured")
-      note += "实时 Amex 搜索在 Mac mini 上运行，大约需要 2 分钟。搜索结束后刷新此页。";
-    else if (!data.matched && data.liveState === "unavailable") note += "无法从此网站启动实时搜索。";
-    else if (!data.matched) note += `这条航线有 ${data.considered.toLocaleString("en-US")} 条已保存票价。`;
+    if (!data.matched && !data.liveState) note += `这条航线有 ${data.considered.toLocaleString("en-US")} 条已保存票价。`;
     return note;
   }
-  if (finished && !data.matched) return `Live search finished. Still no saved fare within $100 of ${price}.`;
+  if (finished && !data.matched) return `Still no fare within $100 of ${price}.`;
   let note = data.matched
-    ? `Found ${data.inBand} saved fare${data.inBand === 1 ? "" : "s"} within $100 of ${price}.`
-    : `No saved fare within $100 of ${price}.`;
-  if (finished && data.matched) note = `Live search finished. ${note}`;
+    ? `Found ${data.inBand} fare${data.inBand === 1 ? "" : "s"} within $100 of ${price}.`
+    : `No fare within $100 of ${price}.`;
   if (data.relaxed) note += ` None were saved for ${party}, so these are other party sizes.`;
-  if (!data.matched && data.liveState === "started") note += " Starting a live Amex search. Up to about 2 minutes.";
-  else if (!data.matched && data.liveState === "unconfigured")
-    note += " A live Amex search runs on the Mac mini and takes up to about 2 minutes. Refresh this page after it finishes.";
-  else if (!data.matched && data.liveState === "unavailable") note += " The live search could not be started from this website.";
-  else if (!data.matched) note += ` ${data.considered.toLocaleString("en-US")} saved fare${data.considered === 1 ? "" : "s"} on this route.`;
+  if (!data.matched && !data.liveState) note += ` ${data.considered.toLocaleString("en-US")} saved fare${data.considered === 1 ? "" : "s"} on this route.`;
   return note;
 }

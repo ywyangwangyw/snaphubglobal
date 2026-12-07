@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+
+import { CheckIcon, ChevronIcon, ClockIcon, GaugeIcon, PlaneIcon, SearchIcon, UsersIcon } from "@/components/FlightIcons";
+import { ProfileMark } from "@/components/ProfileMark";
 
 type SearchUserStat = { username: string; count: number };
 type SearchRouteStat = { origin: string; destination: string; count: number };
@@ -44,6 +47,12 @@ function money(amount: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(amount);
 }
 
+function party(adults: number, children: number): string {
+  const adult = `${adults} adult${adults === 1 ? "" : "s"}`;
+  if (children <= 0) return adult;
+  return `${adult} · ${children} minor${children === 1 ? "" : "s"}`;
+}
+
 export function FlightSearches() {
   const [user, setUser] = useState("");
   const [directory, setDirectory] = useState<SearchUserStat[]>([]);
@@ -60,6 +69,7 @@ export function FlightSearches() {
         if (!cancelled) {
           setLog(body);
           setDirectory(body.users);
+          setError("");
         }
       })
       .catch((err: unknown) => {
@@ -75,35 +85,27 @@ export function FlightSearches() {
   return (
     <section>
       <div className="fl-toolbar">
-        <label className="fl-quota">
-          User
-          <select
-            aria-label="User"
-            data-testid="search-user-filter"
-            value={user}
-            onChange={(event) => {
-              setError("");
-              setLog(null);
-              setUser(event.target.value);
-            }}
-            className="fl-select"
-          >
-            <option value="">All users</option>
-            {directory.map((row) => (
-              <option key={row.username} value={row.username}>
-                {row.username} · {row.count}
-              </option>
-            ))}
-          </select>
-        </label>
+        <UserFilter
+          users={directory}
+          value={user}
+          onChange={(next) => {
+            setError("");
+            setUser(next);
+          }}
+        />
         <p className="fl-faint">A row is saved when someone presses Search.</p>
       </div>
       {error && <p className="fl-error">{error}</p>}
       <div className="fl-stats">
-        <Stat label="Searches" value={log ? String(log.total) : "—"} />
-        <Stat label="People" value={log ? String(log.people) : "—"} />
-        <Stat label="Average target" value={log ? money(log.averageTarget) : "—"} />
-        <Stat label="Top route" value={top ? `${place(top.origin)} → ${place(top.destination)} · ${top.count}` : "—"} />
+        <Stat icon={<SearchIcon size={15} />} tone="blue" label="Searches" value={log ? String(log.total) : "—"} />
+        <Stat icon={<UsersIcon size={15} />} tone="violet" label="People" value={log ? String(log.people) : "—"} />
+        <Stat icon={<GaugeIcon size={15} />} tone="amber" label="Average target" value={log ? money(log.averageTarget) : "—"} />
+        <Stat
+          icon={<PlaneIcon size={15} />}
+          tone="green"
+          label="Top route"
+          value={top ? `${place(top.origin)} → ${place(top.destination)} · ${top.count}` : "—"}
+        />
       </div>
       <div className="fl-table-wrap">
         <table className="fl-table">
@@ -119,16 +121,27 @@ export function FlightSearches() {
           <tbody>
             {log?.queries.map((row) => (
               <tr key={row.id} data-testid={`search-${row.id}`}>
-                <td className="fl-dim">{when(row.createdAt)}</td>
-                <td>{row.username}</td>
-                <td>
-                  {place(row.origin)} → {place(row.destination)}
-                </td>
                 <td className="fl-dim">
-                  {row.adults} adult{row.adults === 1 ? "" : "s"}
-                  {row.children > 0 ? ` · ${row.children} minor${row.children === 1 ? "" : "s"}` : ""}
+                  <span className="fl-inline">
+                    <ClockIcon size={13} />
+                    {when(row.createdAt)}
+                  </span>
                 </td>
-                <td>{money(row.target)}</td>
+                <td>
+                  <span className="fl-who">
+                    <ProfileMark name={row.username} size={28} />
+                    {row.username}
+                  </span>
+                </td>
+                <td>
+                  <span className="fl-route-pill">
+                    <b>{place(row.origin)}</b>
+                    <PlaneIcon size={12} />
+                    <b>{place(row.destination)}</b>
+                  </span>
+                </td>
+                <td className="fl-dim">{party(row.adults, row.children)}</td>
+                <td className="fl-money">{money(row.target)}</td>
               </tr>
             ))}
           </tbody>
@@ -144,11 +157,120 @@ export function FlightSearches() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function UserFilter({
+  users,
+  value,
+  onChange,
+}: {
+  users: SearchUserStat[];
+  value: string;
+  onChange: (username: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const selected = users.find((row) => row.username === value) ?? null;
+  const total = users.reduce((sum, row) => sum + row.count, 0);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function choose(username: string) {
+    onChange(username);
+    setOpen(false);
+  }
+
   return (
-    <article className="fl-stat">
-      <span>{label}</span>
-      <strong>{value}</strong>
+    <div className={open ? "fl-menu is-open" : "fl-menu"} ref={rootRef}>
+      <button
+        type="button"
+        className="fl-menu-btn"
+        aria-label="User"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        data-testid="search-user-filter"
+        onClick={() => setOpen((current) => !current)}
+      >
+        {selected ? <ProfileMark name={selected.username} size={28} /> : <AllMark />}
+        <span className="fl-menu-name">{selected ? selected.username : "All users"}</span>
+        <span className="fl-menu-count">{selected ? selected.count : total}</span>
+        <ChevronIcon size={14} />
+      </button>
+      {open && (
+        <ul className="fl-menu-list" id={listId} role="listbox" aria-label="User">
+          <li>
+            <button type="button" role="option" aria-selected={value === ""} className="fl-menu-option" onClick={() => choose("")}>
+              <AllMark />
+              <span className="fl-menu-name">All users</span>
+              <span className="fl-menu-count">{total}</span>
+              {value === "" && <CheckIcon size={14} />}
+            </button>
+          </li>
+          {users.map((row) => (
+            <li key={row.username}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={value === row.username}
+                className="fl-menu-option"
+                data-testid={`search-user-${row.username}`}
+                onClick={() => choose(row.username)}
+              >
+                <ProfileMark name={row.username} size={28} />
+                <span className="fl-menu-name">{row.username}</span>
+                <span className="fl-menu-count">{row.count}</span>
+                {value === row.username && <CheckIcon size={14} />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function AllMark() {
+  return (
+    <span className="fl-avatar-all" aria-hidden="true">
+      <UsersIcon size={15} />
+    </span>
+  );
+}
+
+function Stat({
+  icon,
+  tone,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  tone: "blue" | "violet" | "amber" | "green";
+  label: string;
+  value: string;
+}) {
+  return (
+    <article className={`fl-stat fl-stat-${tone}`}>
+      <span className="fl-stat-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+      </div>
     </article>
   );
 }

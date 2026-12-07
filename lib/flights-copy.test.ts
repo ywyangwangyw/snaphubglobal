@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { airlineName, cabinLabel, DEFAULT_FLIGHTS_LANG, fareNote, flightsCopy, localizeSchedule } from "./flights-copy";
+import { airlineName, cabinKind, cabinLabel, DEFAULT_FLIGHTS_LANG, fareNote, flightsCopy, localizeSchedule } from "./flights-copy";
 
 test("flights open in Chinese and every label has an English pair", () => {
   assert.equal(DEFAULT_FLIGHTS_LANG, "zh");
@@ -18,6 +18,11 @@ test("airline, cabin, and the search note switch together", () => {
   assert.equal(airlineName("United Airlines", "zh"), "美联航");
   assert.equal(localizeSchedule("United 5:09 pm", "zh"), "美联航 5:09 pm");
   assert.equal(cabinLabel("Delta Premium Select Extra", "zh"), "达美超经舱·加长");
+  assert.equal(cabinKind("Business"), "business");
+  assert.equal(cabinKind("Delta One Extra"), "suite");
+  assert.equal(cabinKind("First"), "first");
+  assert.equal(cabinKind("Delta Premium Select Extra"), "premium");
+  assert.equal(cabinKind("Main Cabin"), "economy");
   const note = fareNote("zh", {
     matched: true,
     inBand: 14,
@@ -28,6 +33,6 @@ test("airline, cabin, and the search note switch together", () => {
     considered: 20,
     liveState: null,
   });
-  assert.match(note, /14 条已保存票价/);
+  assert.match(note, /14 条票价/);
   assert.match(note, /\$8,500/);
 });

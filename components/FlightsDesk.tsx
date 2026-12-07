@@ -8,6 +8,7 @@ import { airlineCode, airlineLogo, flagEmoji } from "@/lib/flight-brand";
 import {
   airlineName,
   airportCity,
+  cabinKind,
   cabinLabel,
   durationLabel,
   fareNote,
@@ -15,9 +16,11 @@ import {
   flightsCopy,
   partyLine,
   stopsLabel,
+  type CabinKind,
   type FlightsLang,
 } from "@/lib/flights-copy";
 import type { FareMatch, FareSearch } from "@/lib/flight-types";
+import { BriefcaseIcon, CrownIcon, GemIcon, SeatIcon, SeatPlusIcon } from "./FlightIcons";
 
 const DEFAULTS = {
   origin: "",
@@ -210,13 +213,7 @@ export function FlightsDesk({ lang, role }: { lang: FlightsLang; role: "admin" |
         <Kpi
           label={copy.faresCollected}
           value={data ? data.fares.toLocaleString("en-US") : "—"}
-          sub={
-            data
-              ? role === "admin"
-                ? copy.singaporeLine(data.searches, when(data.lastSeen, lang))
-                : copy.seenLine(when(data.lastSeen, lang))
-              : copy.readingLibrary
-          }
+          sub={data ? copy.seenLine(when(data.lastSeen, lang)) : copy.readingLibrary}
           accent="var(--fl-blue)"
         />
       </section>
@@ -238,10 +235,8 @@ export function FlightsDesk({ lang, role }: { lang: FlightsLang; role: "admin" |
                 {copy.delta}
               </button>
             </div>
-            {data && (role === "admin" || data.liveStarted || !data.matched) && (
-              <span className={`fl-chip ${data.liveStarted ? "fl-chip-blue" : data.matched ? "fl-chip-green" : "fl-chip-amber"}`}>
-                {data.liveStarted ? copy.live : data.matched ? copy.singapore : copy.noMatchChip}
-              </span>
+            {data && !data.matched && !data.liveStarted && (
+              <span className="fl-chip fl-chip-amber">{copy.noMatchChip}</span>
             )}
           </div>
           {loading && <p className="fl-empty">{copy.readingFares}</p>}
@@ -297,7 +292,6 @@ export function FlightsDesk({ lang, role }: { lang: FlightsLang; role: "admin" |
               {fareNote(lang, data, liveFinished)}
             </p>
           )}
-          <p className="fl-help">{role === "admin" ? copy.help : copy.helpUser}</p>
         </form>
       </div>
     </div>
@@ -314,6 +308,14 @@ function Kpi({ label, value, sub, accent }: { label: string; value: string; sub:
       <div className="fl-kpi-sub">{sub}</div>
     </article>
   );
+}
+
+function CabinMark({ kind }: { kind: CabinKind }) {
+  if (kind === "first") return <CrownIcon size={11} />;
+  if (kind === "suite") return <GemIcon size={11} />;
+  if (kind === "premium") return <SeatPlusIcon size={11} />;
+  if (kind === "economy") return <SeatIcon size={11} />;
+  return <BriefcaseIcon size={11} />;
 }
 
 function AirlineMark({ code }: { code: string }) {
@@ -350,8 +352,9 @@ function FareRow({
         <div className="fl-airline">
           <span className="fl-airline-name">{airlineName(row.airline, lang)}</span>
           {row.cabin && (
-            <span className="fl-chip fl-chip-blue fl-cabin" title={cabinLabel(row.cabin, lang)}>
-              {cabinLabel(row.cabin, lang)}
+            <span className={`fl-chip fl-cabin fl-cabin-${cabinKind(row.cabin)}`} title={cabinLabel(row.cabin, lang)}>
+              <CabinMark kind={cabinKind(row.cabin)} />
+              <span className="fl-cabin-label">{cabinLabel(row.cabin, lang)}</span>
             </span>
           )}
           {best && <span className="fl-chip fl-chip-green">{copy.best}</span>}
