@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import { fareFreshness, faresForRole } from "@/lib/amex-link";
+import { fareFreshness, faresForRole, USER_MATCH_LIMIT } from "@/lib/amex-link";
 import { FLIGHT_AIRPORTS, flightAirportInfo } from "@/lib/flight-airports";
 import { airlineCode, airlineLogo, flagEmoji } from "@/lib/flight-brand";
 import {
@@ -255,7 +255,22 @@ export function FlightsDesk({ lang, role }: { lang: FlightsLang; role: "admin" |
               />
             ))}
           </div>
-          {role !== "admin" && data && data.matches.length > 3 && <p className="fl-more">{copy.askAdmin}</p>}
+          {data && data.liveMatches.length > 0 && (
+            <>
+              <div className="fl-live-head">{copy.closestLive}</div>
+              <div className="fl-rows">
+                {data.liveMatches.map((row) => (
+                  <FareRow
+                    key={`live-${row.reviewUrl}-${row.totalFare}-${row.departTime}`}
+                    row={row}
+                    best={false}
+                    lang={lang}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          {role !== "admin" && data && data.matches.length > USER_MATCH_LIMIT && <p className="fl-more">{copy.askAdmin}</p>}
         </section>
 
         <form onSubmit={onSearch} className="fl-panel fl-rail">

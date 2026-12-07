@@ -226,6 +226,14 @@
   gap: 6px;
 }
 
+.fl-live-head {
+  margin: 16px 2px 8px;
+  color: var(--fl-green);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
 .fl-row {
   display: grid;
   grid-template-columns: 30px minmax(0, 1.45fr) minmax(0, 1.05fr) minmax(0, 0.8fr) 88px 58px 64px;

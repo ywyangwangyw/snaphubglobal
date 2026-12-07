@@ -13,10 +13,10 @@ test("a review link stays the saved checkout url", () => {
   assert.equal(href.searchParams.get("originValue"), "HND");
 });
 
-test("a normal account sees three fares and an admin sees the rest", () => {
-  const rows = ["a", "b", "c", "d", "e"];
-  assert.deepEqual(faresForRole(rows, "user"), ["a", "b", "c"]);
-  assert.equal(USER_MATCH_LIMIT, 3);
+test("a normal account sees ten fares and an admin sees the rest", () => {
+  const rows = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
+  assert.deepEqual(faresForRole(rows, "user"), rows.slice(0, 10));
+  assert.equal(USER_MATCH_LIMIT, 10);
   assert.deepEqual(faresForRole(rows, "admin"), rows);
   assert.deepEqual(faresForRole(["a", "b"], "user"), ["a", "b"]);
 });

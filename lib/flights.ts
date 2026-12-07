@@ -3,6 +3,7 @@ import { neon } from "@neondatabase/serverless";
 import { homedir } from "os";
 import { join } from "path";
 
+import { BOOKING_HOLD_MS, LIVE_MATCH_LIMIT } from "@/lib/amex-link";
 import { flightAirport } from "@/lib/flight-airports";
 import type { FareMatch, FareSearch } from "@/lib/flight-types";
 
@@ -82,6 +83,14 @@ ranked AS MATERIALIZED (
   CROSS JOIN bounds b
   ORDER BY abs(p.total_fare - b.target), p.total_fare
   LIMIT 20
+),
+live_ranked AS MATERIALIZED (
+  SELECT p.*
+  FROM picked p
+  CROSS JOIN bounds b
+  WHERE p.observed_at::timestamptz >= now() - interval '${BOOKING_HOLD_MS / 60_000} minutes'
+  ORDER BY abs(p.total_fare - b.target), p.total_fare
+  LIMIT ${LIVE_MATCH_LIMIT}
 )
 SELECT json_build_object(
   'relaxed', r.relaxed,
@@ -94,6 +103,10 @@ SELECT json_build_object(
   'matches', COALESCE((
     SELECT json_agg(row_to_json(x) ORDER BY abs(x.total_fare - b.target), x.total_fare)
     FROM ranked x
+  ), '[]'::json),
+  'live_matches', COALESCE((
+    SELECT json_agg(row_to_json(x) ORDER BY abs(x.total_fare - b.target), x.total_fare)
+    FROM live_ranked x
   ), '[]'::json)
 ) AS doc
 FROM bounds b
@@ -259,6 +272,9 @@ export async function searchFares(input: {
   const matches = asRows(doc.matches)
     .map((row) => matchRow(row, target))
     .filter((row): row is FareMatch => row != null);
+  const liveMatches = asRows(doc.live_matches)
+    .map((row) => matchRow(row, target))
+    .filter((row): row is FareMatch => row != null);
 
   const matched = inBand > 0;
   let note = matched
@@ -296,6 +312,7 @@ export async function searchFares(input: {
     considered,
     inBand,
     matches,
+    liveMatches,
     matched,
     note,
     liveStarted,

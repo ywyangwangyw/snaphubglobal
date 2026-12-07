@@ -32,6 +32,7 @@ export type FareSearch = {
   considered: number;
   inBand: number;
   matches: FareMatch[];
+  liveMatches: FareMatch[];
   matched: boolean;
   note: string;
   liveStarted: boolean;

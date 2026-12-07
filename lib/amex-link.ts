@@ -1,5 +1,8 @@
-/** How many saved fares a non-admin account can see. */
-export const USER_MATCH_LIMIT = 3;
+/** How many closest saved fares a non-admin account can see. */
+export const USER_MATCH_LIMIT = 10;
+
+/** How many of the closest still-bookable fares to show beside that list. */
+export const LIVE_MATCH_LIMIT = 3;
 
 /** A checkout token older than this is treated as stale. Amex had already rejected one at about 90 minutes. */
 export const BOOKING_HOLD_MS = 60 * 60 * 1000;
